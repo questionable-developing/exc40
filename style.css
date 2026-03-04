@@ -1,0 +1,256 @@
+html, body{
+	margin: 0;
+	padding: 0;
+	background: #222;
+	color: #CCC;
+}
+
+.right{
+	float: right;
+}
+
+#searchbox{
+	text-align: center;
+	background: #111;
+	padding: 10px;
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 9999;
+}
+#titlebox{
+	float: left;
+	font-size: 2em;
+	position: absolute;
+}
+
+#searchbox>input{
+	font-size: 1.5em;
+	border-radius: 5px;
+	border-width: 1px;
+	margin-top: 5px;
+	
+}
+#searchfield{
+	width: 600px;
+	max-width: 80vw;
+}
+
+html:has(#results:empty), body:has(#results:empty){
+	background: #111;
+}
+
+#searchbox:has(+#results:empty){
+	padding-top: 30vh;
+	position: inherit;
+}
+
+#searchbox:has(+#results:empty)>#titlebox{
+	font-size: 2.5em;
+	margin: -1em -2em;
+}
+#searchbox:has(+#results:not(:empty))>#titlebox{
+	left: 10px;
+}
+
+#searchbox:has(+#results:empty)>input{
+	font-size: 2.5em;
+}
+
+#results{
+	background: #222;
+	padding-top: 5.3em;
+	width: 100%;
+	max-width: 1250px;
+	position: relative;
+	margin: 0 auto;
+	display: grid;
+	grid-template-columns: auto;
+	justify-content: center;
+	padding-bottom: 1em;
+}
+
+
+.card{
+	position: relative;
+	display: block;
+	width: 250px;
+	padding: 3px;
+}
+.cardimg{
+	width: 100%;
+	aspect-ratio: auto 300 / 439;
+	background-image: url(./back.png);
+	background-color: #111;
+	background-size: cover;
+	border-radius: 5px;
+}
+
+@media screen and (min-width: 520px) {
+	#results{
+		grid-template-columns: repeat(2, auto);
+	}
+}
+
+@media screen and (min-width: 780px) {
+	#results{
+		grid-template-columns: repeat(3, auto);
+	}
+}
+
+@media screen and (min-width: 1040px) {
+	#results{
+		grid-template-columns: repeat(4, auto);
+	}
+}
+
+@media screen and (min-width: 1290px) {
+	#results{
+		grid-template-columns: repeat(5, auto);
+	}
+}
+
+#meta{
+	text-align: left;
+	max-width: 650px;
+	margin: auto;
+}
+
+#meta:has(+#results:empty), #meta:empty{
+	display: none;
+}
+
+#results:empty{
+	display: none;
+}
+
+.fullcard{
+	display: flex;
+	grid-column: 1/-1;
+	justify-content: center;
+	margin-bottom: 1em;
+}
+.fullcard>a{
+	width: 300px;
+	z-index: 99;
+	flex-grow: 0;
+	flex-shrink: 0;
+}
+
+.cardlinklist{
+	padding: 10px;
+	grid-column: 1/-1;
+	text-align: center;
+}
+
+.cardlinklist>a{
+	color: inherit;
+}
+
+.cardinfos, .cardmeta{
+	padding: 20px;
+	background: #111;
+	border: 1px solid black;
+	border-radius: 10px;
+	flex-grow: 0;
+	flex-shrink: 0;
+}
+
+.cardarrows{
+	color: red;
+}
+
+.censoringInfo{
+	color: red;
+}
+
+.cardinfos{
+	width: 400px;
+	margin: 10px -4px;
+}
+
+.cardmeta{
+	width: 200px;
+	margin: 10px;
+	max-height: 400px;
+	overflow: auto;
+}
+
+.cardruleblock{
+	margin-top: 0.5em;
+}
+.cardruleblock>.limit{
+	color: #777;
+}
+.cardruleblock>.limitbox{
+	background: #000;
+	border-radius: 3px;
+}
+.cardruleblock>.material{
+	color: rgb(119, 119, 255);
+}
+.cardruleblock>.condition{
+	color: red;
+}
+.cardruleblock>.cost{
+	color: orange;
+}
+.cardinfos a{
+	color: inherit;
+}
+
+#results{
+	margin-bottom: 2em;
+}
+/*
+#results:has(+#footer:has(#updatereason:empty)){
+	margin-bottom: 2em;
+}
+*/
+
+.imglist>div{
+	padding: 2px 5px;
+}
+
+.settitle{
+	font-weight: bold;
+}
+
+.cardset>.rarity{
+	padding: 3px 10px;
+	background: #222;
+	border-radius: 3px;
+}
+
+#footer{
+	border-top: 1px solid #000;
+	background: #070707;
+	padding: 10px;
+	position: fixed;
+	bottom: 0;
+	left: 0;
+	right: 0;
+}
+
+#footer:has(#updatereason:empty){
+	display: none;
+}
+
+#update:has(#updatereason:empty){
+	display: none;
+}
+
+.noticeoverlay{
+	position: fixed;
+	background: rgba(0, 0, 0, .9);
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+}
+.noticeoverlay>div{
+	margin: auto;
+	max-width: 1000px;
+	font-size: 2em;
+}
