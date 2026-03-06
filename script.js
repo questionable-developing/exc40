@@ -24,7 +24,7 @@ function init(){
 	addEventListener('scroll', loadImages);
 	addEventListener('resize', loadImages);
 	addEventListener('popstate', e => {
-		window._start = Date.now(); 
+		window._start = Date.now();
 		searchFromUrl();
 	});
 	
@@ -33,7 +33,7 @@ function init(){
 		e.preventDefault();
 		e.stopPropagation();
 		history.pushState({}, null, '?s=' + encSearch(searchfield.value));
-		window._start = Date.now(); 
+		window._start = Date.now();
 		search(searchfield.value)
 		return false;
 	});
@@ -47,7 +47,7 @@ function init(){
 			window._sRes = {};
 			window._lastRes = {};
 			
-			window._start = Date.now(); 
+			window._start = Date.now();
 			search(searchfield.value)
 		}
 		e.disabled = false;
@@ -177,27 +177,46 @@ async function search(what, forcePrep){
 				}
 			})
 		}
-		let search = what.toLowerCase();
-		if(search[0] == '?'){
-			const cid = search.substr(1);
+		let searchStr = what.toLowerCase(), search, any = null;
+		if(searchStr[0] == '?'){
+			const cid = searchStr.substr(1);
 			search = [n => (n.cid == cid)];
-		}else if(search[0] == '!'){
-			const name = search.substr(1);
+		}else if(searchStr[0] == '!'){
+			const name = searchStr.substr(1);
 			search = [n => (n._lc.name == name || n.name_jp == name || n.password == name)];
 		}else{
-			search = search.split(/((?: |^)-?(?:[a-z]{1,3}(?::|=|<|<=|=>|>))?(?:".*?"|'.*?'))/).map((p, i, a) => {
+			search = [];
+			searchStr.split(/((?: |^)-?(?:[a-z]+(?::|=|<|<=|=>|>))?(?:".*?"|'.*?'))/).map((p, i, a) => {
 				if(p.indexOf('"') > -1 || p.indexOf("'") > -1){
-					const [escaped, pref] = p.match(/^( ?-?(?:[a-z]{1,3}(?::|=|<|<=|=>|>))?)(?:".*?"|'.*?')$/) || [];
+					const [escaped, pref] = p.match(/^( ?-?(?:[a-z]+(?::|=|<|<=|=>|>))?)(?:".*?"|'.*?')$/) || [];
 					if(escaped){
 						return pref.trim() + p.substr(1 + pref.length, p.length - 2 - pref.length);
 					}
 				}
 				return p.split(/[ \t]+/);
-			}).flat().filter(e => e).map(str2func);
+			}).flat().filter(e => e).map(e => {
+				if(e.startsWith('any:') || e.startsWith('or:') || e.startsWith('some:')){
+					e = e.substr(e.indexOf(':')+1).trim();
+					if(!any)
+						any = [];
+					if(!e)
+						return;
+				}
+				if(e.startsWith('any=') || e.startsWith('or=') || e.startsWith('some=')){
+					e = e.substr(e.indexOf('=')+1).trim();
+					if(!any)
+						any = [];
+					if(!e)
+						return;
+				}
+				(any || search).push(str2func(e));
+			});
 		}
 		res = window.CARD_DB.cards
-			.filter(c => search.reduce((r, p) => r && p(c), true))
+			.filter(c => search.every(f => f(c)))
 			.sort((a, b) => a.name.localeCompare(b.name));
+		if(any)
+			res = res.filter(c => any.some(f => f(c)));
 			
 		window._sRes[what] = res;
 	}
@@ -232,6 +251,26 @@ function newElement(e, data, className){
 		else
 			x.append(data);
 	}
+	if(className)
+		x.className = className;
+	return x;
+}
+function newSearchLink(data, search, className){
+	const x = document.createElement('a');
+	x.href = '?s=' + encSearch(search);
+	x.addEventListener('click', e => {
+		e.preventDefault();
+		e.stopPropagation();
+		history.pushState({}, null, '?s=' + encSearch(search));
+		window._start = Date.now();
+		search(searchfield.value = search);
+		
+		return false;
+	})
+	if(Array.isArray(data))
+		x.append(...data)
+	else
+		x.append(data);
 	if(className)
 		x.className = className;
 	return x;
@@ -312,7 +351,7 @@ function mkCardFull(card){
 	m.className = 'cardmeta';
 	m.append(...([...card.sets] || []).reverse().map((s, i) => [
 		i ? document.createElement('hr') : '',
-		newElement('div', s.set, 'settitle'),
+		newElement('div', newSearchLink(s.set, `set="${s.set}"`), 'settitle'),
 		newElement('div', s.sid, 'setid'),
 		...Object.entries(s.rarities).map(([r, imgs]) => newElement('div', [r, imgs.length ? newElement('div', 'Art ' + imgs.join(), 'right') : ''], 'rarity'))
 	]).filter(e => e).map(e => {
@@ -361,22 +400,10 @@ function mkCardFull(card){
 }
 function mkCard(card){
 	const c = document.createElement('div');
-	const a = document.createElement('a');
 	const i = document.createElement('div');
 	i.dataset.src = getImgUrlThumb(card);
 	i.className = 'lazyloadingbg cardimg';
-	a.append(i);
-	a.href = '?s=' + encSearch('?' + card.cid);
-	a.addEventListener('click', e => {
-		e.preventDefault();
-		e.stopPropagation();
-		history.pushState({}, null, '?s=' + encSearch('?' + card.cid));
-		window._start = Date.now(); 
-		search(searchfield.value = '?' + card.cid);
-		
-		return false;
-	})
-	c.append(a);
+	c.append(newSearchLink(i, '?' + card.cid));
 	c.className = 'card';
 	return c;
 }
@@ -436,20 +463,8 @@ function formatOracleText(text, c){
 			e[k] ? newElement('span', e[k].split(/(\0)/g).map(e => {
 				if(e != '\0')
 					return e;
-				const a = document.createElement('a');
-				const v = names[nameidx++]
-				a.href = '?s=' + encSearch('a=' + v)
-				a.addEventListener('click', e => {
-					e.preventDefault();
-					e.stopPropagation();
-					history.pushState({}, null, '?s=' + encSearch('a=' + v));
-					window._start = Date.now();
-					search(searchfield.value = 'a=' + v);
-					
-					return false;
-				});
-				a.append(v);
-				return a;
+				const v = names[nameidx++];
+				return newSearchLink(v, 'a=' + v);
 			}), k) : ''
 		).filter(e => e), 'cardruleblock'))
 }
@@ -470,10 +485,10 @@ function getImgUrl(c, id){
 function numComp(attr, cmp, val){
 	const x = parseInt(val);
 	return {
-		'<':  (n => (n[attr] <  x && n[attr] != -1)),
-		'<=': (n => (n[attr] <= x && n[attr] != -1)),
-		'>=': (n => (n[attr] >= x)),
-		'>':  (n => (n[attr] >  x)),
+		'<':  (n => (n[attr] != null && n[attr] <  x && n[attr] != -1)),
+		'<=': (n => (n[attr] != null && n[attr] <= x && n[attr] != -1)),
+		'>=': (n => (n[attr] != null && n[attr] >= x)),
+		'>':  (n => (n[attr] != null && n[attr] >  x)),
 	}[cmp] || (n => (n[attr] == x));
 }
 
@@ -482,29 +497,68 @@ function str2func(part){
 		const f = str2func(part.substr(1));
 		return n => !f(n)
 	}
-	const [hasField, field, op] = part.match(/^([a-z]{1,3})(:|=|<|<=|>=|>)/) || ['', '', ''];
+	const [hasField, field, op] = part.match(/^([a-z]+)(:|=|<|<=|>=|>)/) || ['', '', ''];
 	const c = part.substr(field.length + op.length);
 	
 	return {
 		p: (n => n.password == c),
+		pass: (n => n.password == c),
+		password: (n => n.password == c),
+		
 		en: (n => n._lc.name.indexOf(c) > -1),
 		jp: (n => n.name_jp?.indexOf(c) > -1),
+		
 		o: (n => n._lc.eff?.indexOf(c) > -1),
+		oracle: (n => n._lc.eff?.indexOf(c) > -1),
+		eff: (n => n._lc.eff?.indexOf(c) > -1),
+		effect: (n => n._lc.eff?.indexOf(c) > -1),
+		
 		a: (n => (n._lc.name.indexOf(c) > -1 || n._lc.eff?.indexOf('"' + c + '"') > -1)),
+		archetype: (n => (n._lc.name.indexOf(c) > -1 || n._lc.eff?.indexOf('"' + c + '"') > -1)),
+		
 		atk: c == '?' ? n => n.atk == -1 : numComp('atk', op, c),
 		def: c == '?' ? n => n.def == -1 : numComp('def', op, c),
+		
+		set: (n => n.sets.some(s => s.set.toLowerCase() == c || (s.sid||'').split('-')[0].toLowerCase() == c)),
+		
 		r: (n => n.sets.some(s => Object.keys(s.rarities).some(r => r.toLowerCase() == c))),
+		rare: (n => n.sets.some(s => Object.keys(s.rarities).some(r => r.toLowerCase() == c))),
+		rarity: (n => n.sets.some(s => Object.keys(s.rarities).some(r => r.toLowerCase() == c))),
+		
 		lrl: numComp('lrl', op, c),
+		
 		l: numComp('level', op, c),
 		lv: numComp('level', op, c),
+		level: numComp('level', op, c),
+		
 		rk: numComp('rank', op, c),
 		rnk: numComp('rank', op, c),
+		rank: numComp('rank', op, c),
+		
 		lk: numComp('link', op, c),
 		lnk: numComp('link', op, c),
+		link: numComp('link', op, c),
+		
+		s: numComp('scale', op, c),
+		ps: numComp('scale', op, c),
+		scale: numComp('scale', op, c),
+		pend: numComp('scale', op, c),
+		pendulum: numComp('scale', op, c),
+		pendulumscale: numComp('scale', op, c),
+		
 		atr: n => n._lc.attr == c,
+		attrib: n => n._lc.attr == c,
+		attribute: n => n._lc.attr == c,
+		
 		t: (n => (n._lc.type == c || n._lc.subtypes?.indexOf(c) > -1 || n._lc.attr == c)),
+		type: (n => (n._lc.type == c || n._lc.subtypes?.indexOf(c) > -1 || n._lc.attr == c)),
+		
 		ft: (n => n._lc.flavor?.indexOf(c) > -1),
-		n: (n => (n._lc.name?.indexOf(c) > -1 || n.name_jp?.indexOf(c)))
+		flavor: (n => n._lc.flavor?.indexOf(c) > -1),
+		flavortext: (n => n._lc.flavor?.indexOf(c) > -1),
+		
+		n: (n => (n._lc.name?.indexOf(c) > -1 || n.name_jp?.indexOf(c))),
+		name: (n => (n._lc.name?.indexOf(c) > -1 || n.name_jp?.indexOf(c)))
 	}[field] || (n => n._lc.name?.indexOf(part) > -1 || n.name_jp?.indexOf(part) > -1);
 }
 
