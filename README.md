@@ -2,6 +2,8 @@
 
 This is a fast search engine for yugioh cards.
 
+The search engine can be found [here](https://questionable-developing.github.io/exc40/).
+
 To generate such fast search results, all processing is handled locally on the user side and the card database needs to be downloaded once during the first search.
 This may take a while, depending on your internet connection, but future searches can then use the already stored database.
 

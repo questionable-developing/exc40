@@ -215,6 +215,9 @@ html:has(#results:empty), body:has(#results:empty){
 
 .settitle{
 	font-weight: bold;
+	color: inherit;
+	text-decoration: none;
+	font-size: 1.1em;
 }
 
 .cardset>.rarity{

@@ -255,15 +255,15 @@ function newElement(e, data, className){
 		x.className = className;
 	return x;
 }
-function newSearchLink(data, search, className){
+function newSearchLink(data, _search, className){
 	const x = document.createElement('a');
-	x.href = '?s=' + encSearch(search);
+	x.href = '?s=' + encSearch(_search);
 	x.addEventListener('click', e => {
 		e.preventDefault();
 		e.stopPropagation();
-		history.pushState({}, null, '?s=' + encSearch(search));
+		history.pushState({}, null, '?s=' + encSearch(_search));
 		window._start = Date.now();
-		search(searchfield.value = search);
+		search(searchfield.value = _search);
 		
 		return false;
 	})
