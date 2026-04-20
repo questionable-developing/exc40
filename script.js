@@ -171,6 +171,8 @@ async function search(what, forcePrep){
 					name: c.name?.toLowerCase(),
 					name_jp_rom: c.name_jp_rom?.toLowerCase(),
 					name_jp_tl: c.name_jp_tl?.toLowerCase(),
+					name_jp_rom_base: c.name_jp_rom_base?.toLowerCase(),
+					name_jp_tl_base: c.name_jp_tl_base?.toLowerCase(),
 					subtypes: (Array.isArray(c.subtypes) ? c.subtypes : c.subtypes = [c.subtypes]).map(t => t.toLowerCase()),
 					type: c.type?.toLowerCase(),
 					attr: c.attribute?.toLowerCase(),
@@ -178,6 +180,7 @@ async function search(what, forcePrep){
 			})
 		}
 		let searchStr = what.toLowerCase(), search, any = null;
+		let setSearch = [];
 		if(searchStr[0] == '?'){
 			const cid = searchStr.substr(1);
 			search = [n => (n.cid == cid)];
@@ -209,14 +212,31 @@ async function search(what, forcePrep){
 					if(!e)
 						return;
 				}
+				if(e.startsWith('set:') || e.startsWith('set=')){
+					setSearch.push(e.substr(4).toLowerCase());
+					console.log(setSearch)
+				}
 				(any || search).push(str2func(e));
 			});
 		}
 		res = window.CARD_DB.cards
-			.filter(c => search.every(f => f(c)))
-			.sort((a, b) => a.name.localeCompare(b.name));
+			.filter(c => search.every(f => f(c)));
 		if(any)
 			res = res.filter(c => any.some(f => f(c)));
+		if(setSearch.length > 0)
+			res = res
+				.map(c => [
+					c.sets
+						.filter(s => setSearch.indexOf(s.set.toLowerCase()) > -1 || setSearch.indexOf((s.sid||'').split('-')[0].toLowerCase()) > -1)
+						.map(s => s.sid)
+						.filter(e => e)
+						[0] || '',
+					c
+				])
+				.sort((a, b) => a[0].localeCompare(b[0]))
+				.map(e => e[1]);
+		else
+			res = res.sort((a, b) => a.name.localeCompare(b.name))
 			
 		window._sRes[what] = res;
 	}
@@ -308,7 +328,10 @@ function mkCardFull(card){
 	
 	b.className = 'cardinfos';
 	b.append(...[
-		newElement('b', card.name),
+		newElement('b', card.name || card.name_jp),
+		mkJPText(card.name_jp, card.name_jp_rom + (card.name_jp_rom_base ? ' / ' + card.name_jp_rom_base : '')),
+		card.name_jp_tl_base ? newElement('small', card.name_jp_tl || card.name_jp_rom) : card.name_jp_tl || card.name_jp_rom,
+		card.name_jp_tl_base || card.name_jp_rom_base,
 		document.createElement('hr'),
 		newElement('span', card.attribute, 'right'),
 		card.type == 'Monster' && card.arrows == null ? 
@@ -334,11 +357,12 @@ function mkCardFull(card){
 		card.pend_eff ? document.createElement('hr') : '',
 		formatOracleText(card.eff, card),
 		card.flavor ? newElement('i', card.flavor) : '',
-		card.type == 'Monster' || censored ? document.createElement('hr') : '',
+		document.createElement('hr'),
 		card.type == 'Monster' ? 
 			newElement('span', `ATK/${card.atk == -1 ? '?' : card.atk} ${card.link ? 'LINK-' : 'DEF/'}${card.def == null ? card.link : card.def == -1 ? '?' : card.def}`, 'right')
 			: '',
-		censored ? newElement('span', ctext ? ['Censored:', ...ctext].map(t => newElement('div', t)) : '(Censored)', 'censoringInfo') : ''
+		card.password,
+		censored ? newElement('span', ctext ? ['Censored:', ...ctext].map(t => newElement('div', t)) : '(Censored)', 'censoringInfo') : '',
 	].filter(e => e).map(e => {
 		const d = document.createElement('div');
 		if(Array.isArray(e))
@@ -370,7 +394,8 @@ function mkCardFull(card){
 	c.className = 'fullcard';
 	
 	const cimg = card.image || '1';
-	const imgs = card.images.length < 2 ? [] : Object.values(card.images).map(e => {
+	const rawImgs = Object.values(card.images);
+	const imgs = rawImgs.length < 2 ? [] : rawImgs.sort((a, b) => parseFloat(a.idx) - parseFloat(b.idx)).map(e => {
 		const d = document.createElement('div');
 		const i = document.createElement('div');
 		const a = document.createElement('a');
@@ -398,6 +423,15 @@ function mkCardFull(card){
 	
 	return [l, c, ...imgs];
 }
+
+function mkJPText(html, alt){
+	const s = document.createElement('span');
+	s.innerHTML = html;
+	s.alt =
+	s.title = alt;
+	return s;
+}
+
 function mkCard(card){
 	const c = document.createElement('div');
 	const i = document.createElement('div');
@@ -499,6 +533,7 @@ function str2func(part){
 	}
 	const [hasField, field, op] = part.match(/^([a-z]+)(:|=|<|<=|>=|>)/) || ['', '', ''];
 	const c = part.substr(field.length + op.length);
+	const p = part;
 	
 	return {
 		p: (n => n.password == c),
@@ -520,6 +555,7 @@ function str2func(part){
 		def: c == '?' ? n => n.def == -1 : numComp('def', op, c),
 		
 		set: (n => n.sets.some(s => s.set.toLowerCase() == c || (s.sid||'').split('-')[0].toLowerCase() == c)),
+		setjp: (n => n.jp_sets.some(s => s.set.toLowerCase() == c || (s.sid||'').split('-')[0].toLowerCase() == c)),
 		
 		r: (n => n.sets.some(s => Object.keys(s.rarities).some(r => r.toLowerCase() == c))),
 		rare: (n => n.sets.some(s => Object.keys(s.rarities).some(r => r.toLowerCase() == c))),
@@ -557,9 +593,9 @@ function str2func(part){
 		flavor: (n => n._lc.flavor?.indexOf(c) > -1),
 		flavortext: (n => n._lc.flavor?.indexOf(c) > -1),
 		
-		n: (n => (n._lc.name?.indexOf(c) > -1 || n.name_jp?.indexOf(c))),
-		name: (n => (n._lc.name?.indexOf(c) > -1 || n.name_jp?.indexOf(c)))
-	}[field] || (n => n._lc.name?.indexOf(part) > -1 || n.name_jp?.indexOf(part) > -1);
+		n:		(n => ['name', 'name_jp_rom', 'name_jp_rom_base', 'name_jp_tl', 'name_jp_tl_base'].some(x => n._lc[x]?.indexOf(c) > -1) || n.name_jp?.indexOf(c) > -1),
+		name: 	(n => ['name', 'name_jp_rom', 'name_jp_rom_base', 'name_jp_tl', 'name_jp_tl_base'].some(x => n._lc[x]?.indexOf(c) > -1) || n.name_jp?.indexOf(c) > -1)
+	}[field] || (n => ['name', 'name_jp_rom', 'name_jp_rom_base', 'name_jp_tl', 'name_jp_tl_base'].some(x => n._lc[x]?.indexOf(c) > -1) || n.name_jp?.indexOf(p) > -1);
 }
 
 function loadImages(){
@@ -638,4 +674,22 @@ async function getIDB(){
 		}
 		r.onerror = e => rej(new Error('Failed to open DB'));
 	})
+}
+
+
+function ydk2md(ydk){
+	let parts = ydk.split('\n').filter(e => e).map(x => x == '#main' ? '(' : x == '#extra' ? ')(' : x == '!side' ? ')' : ((CARD_DB.cards.filter(c => c.yid == x)[0]?.name || x) + ';'));
+	parts[0] = '{deck}';
+	return parts.join('')
+}
+
+function compressMd(md){
+	return md.split(';').filter(e => e).map(x => ({n:x, i:1})).map((e, i, a) => {
+		const past = a[i-2]?.n == e.n ? a[i-2] : a[i-1]?.n == e.n ? a[i-1] : null ;
+		if(past){
+			past.i++;
+			return null;
+		}else
+			return e;
+	}).filter(e => e).map(e => e.i > 1 ? e.n + '@' + e.i : e.n).join(';')
 }
